@@ -36,6 +36,8 @@ jobs:
       - if: matrix.database == 'postgres'
         run: echo "DATABASE_URL=postgres://postgres:postgres@localhost/postgres" >> "$GITHUB_ENV"
       - run: bundle exec rspec
+      # On its own, so that these are the first queries of the process.
+      - run: bundle exec rspec spec/ruby_llm_spec.rb -e "at the same time"
 
   demo:
     name: Install in a new Rails app

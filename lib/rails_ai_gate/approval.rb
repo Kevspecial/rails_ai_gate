@@ -25,7 +25,7 @@ module RailsAiGate
         existing = current(fingerprint, attributes[:call_id])
         return existing.tap(&:expire_if_overdue!) if existing
 
-        transaction(requires_new: true) do
+        Decision.transaction(requires_new: true) do
           approval = create!(**attributes, fingerprint:, active_key: fingerprint, status: "pending")
           Decision.append(outcome: "approval_requested", **approval.audit_columns)
           approval.announce
@@ -85,7 +85,7 @@ module RailsAiGate
     def expire_if_overdue! # :nodoc:
       return false unless pending? && expires_at&.past?
 
-      self.class.transaction do
+      Decision.transaction do
         next false unless move("pending", "expired", active_key: nil)
 
         Decision.append(outcome: "approval_expired", **audit_columns)
@@ -131,7 +131,7 @@ module RailsAiGate
       changes = { **person.columns(:decided_by), decided_by_label: person.label, decided_at: Time.current, note: }
       changes[:active_key] = nil if status == "rejected"
 
-      self.class.transaction do
+      Decision.transaction do
         raise AlreadyDecided, "this approval is already #{reload.status}" unless move("pending", status, **changes)
 
         Decision.append(outcome:, **audit_columns, reason: note.presence || reason)
