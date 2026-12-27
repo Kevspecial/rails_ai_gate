@@ -10,8 +10,8 @@ module TestDatabase
   SQLITE = File.join(Dir.mktmpdir("agent_gate"), "test.sqlite3")
 
   def self.prepare
-    ActiveRecord::Base.establish_connection(ENV["DATABASE_URL"].presence || { adapter: "sqlite3", database: SQLITE,
-                                                                              timeout: 5000, pool: 10 })
+    ActiveRecord::Base.establish_connection(ENV["DATABASE_URL"] || { adapter: "sqlite3", database: SQLITE,
+                                                                     timeout: 5000, pool: 10 })
     ActiveRecord::Migration.verbose = false
     connection = ActiveRecord::Base.connection
     connection.tables.each { |table| connection.drop_table(table, force: :cascade) }

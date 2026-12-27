@@ -27,13 +27,14 @@ jobs:
         options: --health-cmd pg_isready --health-interval 5s --health-retries 10
     env:
       RAILS_VERSION: ${{ matrix.rails }}
-      DATABASE_URL: ${{ matrix.database == 'postgres' && 'postgres://postgres:postgres@localhost/postgres' || '' }}
     steps:
       - uses: actions/checkout@v4
       - uses: ruby/setup-ruby@v1
         with:
           ruby-version: ${{ matrix.ruby }}
           bundler-cache: true
+      - if: matrix.database == 'postgres'
+        run: echo "DATABASE_URL=postgres://postgres:postgres@localhost/postgres" >> "$GITHUB_ENV"
       - run: bundle exec rspec
 
   lint:
