@@ -1,0 +1,16 @@
+<% module_namespacing do -%>
+class <%= class_name %>Policy < ApplicationAgentPolicy
+  tool <%= tool_names %>
+
+  # Rules run from top to bottom, and the first to decide wins. A call that
+  # no rule decides is denied.
+  #
+  # rule :small_amount do
+  #   allow! if args[:amount_cents].between?(1, 50_00)
+  # end
+
+  rule :ask_a_person do
+    require_approval! expires_in: 4.hours
+  end
+end
+<% end -%>

@@ -1,0 +1,6 @@
+# Rules here run first, in every policy that inherits from this class.
+class ApplicationAgentPolicy < AgentGate::Policy
+  # rule :signed_in do
+  #   deny! "sign in first" if actor.nil?
+  # end
+end

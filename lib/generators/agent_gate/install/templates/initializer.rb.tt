@@ -1,0 +1,17 @@
+AgentGate.configure do |config|
+  # Hidden from the audit log and from approvers, along with everything in
+  # config.filter_parameters.
+  # config.redact :iban, :phone
+
+  # Who may approve. Without this, a rule that names a role asks the
+  # approver agent_gate_role?(role), and anyone may decide the others.
+  # config.authorize_approver = ->(user, approval) { user.role == approval.approver_role }
+
+  # Enqueued with the approval once it is approved, rejected or expired.
+  # Finish app/jobs/resume_agent_job.rb before you turn it on.
+  # config.resume_job = "ResumeAgentJob"
+end
+
+# AgentGate.on_approval_requested do |approval|
+#   ApprovalMailer.with(approval:).requested.deliver_later
+# end
