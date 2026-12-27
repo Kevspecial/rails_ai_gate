@@ -1,8 +1,8 @@
 # frozen_string_literal: true
 
 require "active_job"
-require "agent_gate"
-require "agent_gate/rspec"
+require "rails_gate"
+require "rails_gate/rspec"
 require "ruby_llm"
 require "ruby_llm/test_helper"
 require_relative "support/database"
@@ -15,8 +15,8 @@ RSpec.configure do |config|
 
   config.before do
     TestDatabase.clean
-    AgentGate.reset_config!
-    AgentGate.config.fingerprint_key = "test key"
+    RailsGate.reset_config!
+    RailsGate.config.fingerprint_key = "test key"
     IssueRefund.runs.clear
   end
 end

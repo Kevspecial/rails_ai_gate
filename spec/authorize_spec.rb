@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-RSpec.describe AgentGate do
+RSpec.describe RailsGate do
   let(:user) { User.create! }
   let(:lead) { User.create!(role: "support_lead") }
   let(:order) { Order.create!(user_id: user.id) }
@@ -11,28 +11,28 @@ RSpec.describe AgentGate do
 
   def pending(cents = 900_00, **)
     refund(cents, **)
-  rescue AgentGate::ApprovalRequired => e
+  rescue RailsGate::ApprovalRequired => e
     e.approval
   end
 
-  def outcomes = AgentGate::Decision.in_order.pluck(:outcome)
+  def outcomes = RailsGate::Decision.in_order.pluck(:outcome)
 
   it "allows, and records the rule and the actor" do
     expect(refund(10_00)).to eq(:allowed)
-    expect(AgentGate::Decision.last).to have_attributes(
+    expect(RailsGate::Decision.last).to have_attributes(
       outcome: "allowed", tool: "issue_refund", policy: "RefundPolicy", rule: "small_refund",
       actor: user, actor_label: "User##{user.id}"
     )
   end
 
   it "denies a tool without a policy" do
-    expect { described_class.check!(tool: :drop_tables) }.to raise_error(AgentGate::Denied, /no policy covers/)
+    expect { described_class.check!(tool: :drop_tables) }.to raise_error(RailsGate::Denied, /no policy covers/)
     expect(outcomes).to eq(["denied"])
   end
 
   it "names the rule in the error" do
     order.update!(user_id: 0)
-    expect { refund(1) }.to raise_error(AgentGate::Denied, /RefundPolicy#own_account.*another account/)
+    expect { refund(1) }.to raise_error(RailsGate::Denied, /RefundPolicy#own_account.*another account/)
   end
 
   it "asks once, then runs once after approval" do
@@ -42,7 +42,7 @@ RSpec.describe AgentGate do
     approval.approve!(by: lead, note: "checked")
     expect(refund(900_00)).to eq(:allowed)
     expect(outcomes).to eq(%w[approval_requested approval_granted allowed])
-    expect(AgentGate::Decision.in_order.last).to have_attributes(approver: lead, approval_id: approval.id.to_s)
+    expect(RailsGate::Decision.in_order.last).to have_attributes(approver: lead, approval_id: approval.id.to_s)
 
     expect(pending).not_to eq(approval)
   end
@@ -50,40 +50,40 @@ RSpec.describe AgentGate do
   it "does not stretch an approval to other arguments or another actor" do
     pending.approve!(by: lead)
 
-    expect { refund(900_01) }.to raise_error(AgentGate::ApprovalRequired)
+    expect { refund(900_01) }.to raise_error(RailsGate::ApprovalRequired)
     other = User.create!
     order.update!(user_id: other.id)
     expect do
       described_class.check!(tool: :issue_refund, args: { order_id: order.id, amount_cents: 900_00 }, actor: other)
-    end.to raise_error(AgentGate::ApprovalRequired)
+    end.to raise_error(RailsGate::ApprovalRequired)
   end
 
   it "checks the policy again after approval" do
     pending.approve!(by: lead)
     order.update!(user_id: 0)
-    expect { refund(900_00) }.to raise_error(AgentGate::Denied, /own_account/)
+    expect { refund(900_00) }.to raise_error(RailsGate::Denied, /own_account/)
   end
 
   it "keeps a rejection for the same call id" do
     pending(call_id: "a").reject!(by: lead, note: "duplicate")
-    expect { refund(900_00, call_id: "a") }.to raise_error(AgentGate::Denied, /approval rejected: duplicate/)
-    expect(AgentGate::Decision.in_order.last.reason).to eq("approval rejected: duplicate")
-    expect { refund(900_00, call_id: "b") }.to raise_error(AgentGate::ApprovalRequired)
+    expect { refund(900_00, call_id: "a") }.to raise_error(RailsGate::Denied, /approval rejected: duplicate/)
+    expect(RailsGate::Decision.in_order.last.reason).to eq("approval rejected: duplicate")
+    expect { refund(900_00, call_id: "b") }.to raise_error(RailsGate::ApprovalRequired)
   end
 
   it "only lets the named role decide" do
     approval = pending
-    expect { approval.approve!(by: user) }.to raise_error(AgentGate::NotAuthorized, /support_lead/)
-    expect { approval.approve!(by: "someone") }.to raise_error(AgentGate::NotAuthorized)
+    expect { approval.approve!(by: user) }.to raise_error(RailsGate::NotAuthorized, /support_lead/)
+    expect { approval.approve!(by: "someone") }.to raise_error(RailsGate::NotAuthorized)
     expect { approval.approve!(by: nil) }.to raise_error(ArgumentError)
     expect(approval.reload).to be_pending
   end
 
   it "takes one decision per approval, also from a stale copy" do
     approval = pending
-    stale = AgentGate::Approval.find(approval.id)
+    stale = RailsGate::Approval.find(approval.id)
     approval.reject!(by: lead)
-    expect { stale.approve!(by: lead) }.to raise_error(AgentGate::AlreadyDecided, /rejected/)
+    expect { stale.approve!(by: lead) }.to raise_error(RailsGate::AlreadyDecided, /rejected/)
     expect(outcomes).to eq(%w[approval_requested approval_rejected])
   end
 
@@ -91,16 +91,16 @@ RSpec.describe AgentGate do
     approval = pending(call_id: "a")
     approval.update_columns(expires_at: 1.minute.ago)
 
-    expect(AgentGate::Approval.pending).to be_empty
-    expect { approval.approve!(by: lead) }.to raise_error(AgentGate::AlreadyDecided, /expired/)
-    expect { refund(900_00, call_id: "a") }.to raise_error(AgentGate::Denied, /approval expired/)
+    expect(RailsGate::Approval.pending).to be_empty
+    expect { approval.approve!(by: lead) }.to raise_error(RailsGate::AlreadyDecided, /expired/)
+    expect { refund(900_00, call_id: "a") }.to raise_error(RailsGate::Denied, /approval expired/)
     expect(outcomes).to eq(%w[approval_requested approval_expired denied])
   end
 
   it "expires overdue approvals in bulk" do
     pending.update_columns(expires_at: 1.minute.ago)
-    expect(AgentGate::Approval.expire_overdue!).to eq(1)
-    expect(AgentGate::Approval.expire_overdue!).to eq(0)
+    expect(RailsGate::Approval.expire_overdue!).to eq(1)
+    expect(RailsGate::Approval.expire_overdue!).to eq(0)
   end
 
   it "lets one of several processes use an approval" do
@@ -117,7 +117,7 @@ RSpec.describe AgentGate do
     end.map(&:value)
 
     expect(results.count(:allowed)).to eq(1)
-    expect(AgentGate::Decision.verify_chain!).to eq(AgentGate::Decision.count)
+    expect(RailsGate::Decision.verify_chain!).to eq(RailsGate::Decision.count)
   end
 
   it "opens one approval when several processes ask at once" do
@@ -136,7 +136,7 @@ RSpec.describe AgentGate do
 
   it "hides redacted arguments everywhere but still tells calls apart" do
     described_class.config.redact :iban
-    policy = Class.new(AgentGate::Policy) do
+    policy = Class.new(RailsGate::Policy) do
       tool :pay
       rule(:ask) { require_approval! }
     end
@@ -146,7 +146,7 @@ RSpec.describe AgentGate do
     expect(policy.tools).to include("pay")
     expect(first).not_to eq(second)
     expect(first.args).to eq("to" => { "iban" => "[FILTERED]" })
-    expect(AgentGate::Decision.pluck(:args_json).join).not_to include("DE1")
+    expect(RailsGate::Decision.pluck(:args_json).join).not_to include("DE1")
   end
 
   it "tells hooks about new approvals, and survives one that fails" do

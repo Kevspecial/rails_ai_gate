@@ -1,13 +1,13 @@
 # frozen_string_literal: true
 
 class User < ActiveRecord::Base
-  def agent_gate_role?(name) = role == name.to_s
+  def rails_gate_role?(name) = role == name.to_s
 end
 
 class Order < ActiveRecord::Base; end
 class Ticket < ActiveRecord::Base; end
 
-class RefundPolicy < AgentGate::Policy
+class RefundPolicy < RailsGate::Policy
   tool :issue_refund
 
   rule :own_account do
@@ -27,7 +27,7 @@ class RefundPolicy < AgentGate::Policy
   def order = Order.find(args[:order_id])
 end
 
-class LookupPolicy < AgentGate::Policy
+class LookupPolicy < RailsGate::Policy
   tool :lookup_order
   rule(:anyone) { allow! }
 end

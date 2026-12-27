@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
-RSpec.describe AgentGate::Decision do
-  before { 4.times { |n| AgentGate.authorize(tool: :lookup_order, args: { n:, rate: 1.0, "ä" => 1e20 }) } }
+RSpec.describe RailsGate::Decision do
+  before { 4.times { |n| RailsGate.authorize(tool: :lookup_order, args: { n:, rate: 1.0, "ä" => 1e20 }) } }
 
   it "verifies an untouched log, and an empty one" do
     expect(described_class.verify_chain!).to eq(4)
@@ -10,16 +10,16 @@ RSpec.describe AgentGate::Decision do
   end
 
   {
-    "an edit" => "UPDATE agent_gate_decisions SET outcome = 'denied' WHERE sequence = 2",
-    "a deletion" => "DELETE FROM agent_gate_decisions WHERE sequence = 2",
-    "a deletion at the end" => "DELETE FROM agent_gate_decisions WHERE sequence = 4",
-    "an empty log" => "DELETE FROM agent_gate_decisions",
-    "a changed time" => "UPDATE agent_gate_decisions SET created_at = '2020-01-01 00:00:00' WHERE sequence = 3",
-    "a row added past the head" => "UPDATE agent_gate_chain_heads SET sequence = 3"
+    "an edit" => "UPDATE rails_gate_decisions SET outcome = 'denied' WHERE sequence = 2",
+    "a deletion" => "DELETE FROM rails_gate_decisions WHERE sequence = 2",
+    "a deletion at the end" => "DELETE FROM rails_gate_decisions WHERE sequence = 4",
+    "an empty log" => "DELETE FROM rails_gate_decisions",
+    "a changed time" => "UPDATE rails_gate_decisions SET created_at = '2020-01-01 00:00:00' WHERE sequence = 3",
+    "a row added past the head" => "UPDATE rails_gate_chain_heads SET sequence = 3"
   }.each do |change, sql|
     it "notices #{change}" do
       TestDatabase.tamper(sql)
-      expect { described_class.verify_chain! }.to raise_error(AgentGate::ChainBroken)
+      expect { described_class.verify_chain! }.to raise_error(RailsGate::ChainBroken)
     end
   end
 
@@ -28,9 +28,9 @@ RSpec.describe AgentGate::Decision do
     expect(described_class.verify_chain!(anchor:)).to eq(4)
 
     TestDatabase.clean
-    5.times { AgentGate.authorize(tool: :lookup_order) }
+    5.times { RailsGate.authorize(tool: :lookup_order) }
     expect(described_class.verify_chain!).to eq(5)
-    expect { described_class.verify_chain!(anchor:) }.to raise_error(AgentGate::ChainBroken, /anchor/)
+    expect { described_class.verify_chain!(anchor:) }.to raise_error(RailsGate::ChainBroken, /anchor/)
   end
 
   it "refuses changes from Ruby and from SQL" do
@@ -44,14 +44,14 @@ RSpec.describe AgentGate::Decision do
 
   it "finds the decisions of a session" do
     ticket = Ticket.create!
-    AgentGate.authorize(tool: :lookup_order, session: ticket)
+    RailsGate.authorize(tool: :lookup_order, session: ticket)
     expect(described_class.for(ticket).map(&:session)).to eq([ticket])
   end
 
   it "stays whole when several processes write at once" do
     Array.new(6) do
       Thread.new do
-        ActiveRecord::Base.connection_pool.with_connection { 5.times { AgentGate.authorize(tool: :lookup_order) } }
+        ActiveRecord::Base.connection_pool.with_connection { 5.times { RailsGate.authorize(tool: :lookup_order) } }
       end
     end.each(&:join)
     expect(described_class.verify_chain!).to eq(34)

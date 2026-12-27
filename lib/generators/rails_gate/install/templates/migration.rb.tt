@@ -1,0 +1,77 @@
+class CreateRailsGateTables < ActiveRecord::Migration<%= migration_version %>
+  def up
+    create_table :rails_gate_approvals do |t|
+      t.string :status, null: false
+      t.string :tool, null: false
+      t.text :args_json, null: false
+      t.string :policy
+      t.string :rule
+      t.text :reason
+      t.string :approver_role
+      t.string :fingerprint, null: false, index: true
+      t.string :active_key, index: { unique: true }
+      t.string :actor_type
+      t.string :actor_id
+      t.string :actor_label
+      t.string :session_type
+      t.string :session_id
+      t.string :call_id
+      t.string :llm_model
+      t.string :decided_by_type
+      t.string :decided_by_id
+      t.string :decided_by_label
+      t.text :note
+      t.datetime :expires_at
+      t.datetime :decided_at
+      t.datetime :used_at
+      t.timestamps
+
+      t.index [:status, :expires_at]
+      t.index [:session_type, :session_id]
+    end
+
+    create_table :rails_gate_decisions do |t|
+      t.bigint :sequence, null: false, index: { unique: true }
+      t.string :outcome, null: false
+      t.string :tool, null: false
+      t.text :args_json, null: false
+      t.string :policy
+      t.string :rule
+      t.text :reason
+      t.string :actor_type
+      t.string :actor_id
+      t.string :actor_label
+      t.string :session_type
+      t.string :session_id
+      t.string :approver_type
+      t.string :approver_id
+      t.string :approver_label
+      t.string :approval_id, index: true
+      t.string :call_id
+      t.string :llm_model
+      t.string :prev_hash, null: false, limit: 64
+      t.string :entry_hash, null: false, limit: 64
+      t.datetime :created_at, null: false, precision: 6
+
+      t.index [:session_type, :session_id]
+      t.index [:tool, :outcome]
+    end
+
+    create_table :rails_gate_chain_heads do |t|
+      t.bigint :sequence, null: false
+      t.string :entry_hash, null: false, limit: 64
+    end
+
+    # Makes the database refuse changes to the audit log. db/schema.rb does
+    # not keep triggers: run bin/rails rails_gate:install_triggers after
+    # db:schema:load, or use config.active_record.schema_format = :sql.
+    RailsGate::Triggers.install(connection)
+  end
+
+  def down
+    RailsGate::Triggers.remove(connection)
+    drop_table :rails_gate_chain_heads
+    drop_table :rails_gate_decisions
+    drop_table :rails_gate_approvals
+  end
+end
