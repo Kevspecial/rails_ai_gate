@@ -13,10 +13,10 @@ module RailsAiGate
     # the block returns. Runs inside the caller's transaction.
     def self.advance
       if bump.zero?
-        raise ChainBroken, "the chain head is missing" if Decision.exists?
-
-        insert_all([{ id: ID, sequence: 0, entry_hash: GENESIS }])
-        bump
+        # Another process may write the first row between these steps, so a
+        # row without a head only counts as broken if the head stays missing.
+        insert_all([{ id: ID, sequence: 0, entry_hash: GENESIS }]) unless Decision.exists?
+        raise ChainBroken, "the chain head is missing" if bump.zero?
       end
 
       head = uncached { find(ID) }

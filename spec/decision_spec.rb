@@ -56,4 +56,22 @@ RSpec.describe RailsAiGate::Decision do
     end.each(&:join)
     expect(described_class.verify_chain!).to eq(34)
   end
+
+  it "does not mistake another process writing the first row for a broken chain" do
+    described_class.append(outcome: "allowed", tool: "a", args_json: "{}")
+    too_early = true
+    allow(RailsAiGate::ChainHead).to receive(:bump).and_wrap_original do |bump|
+      too_early ? (too_early = false) || 0 : bump.call
+    end
+
+    described_class.append(outcome: "allowed", tool: "b", args_json: "{}")
+    expect(described_class.verify_chain!).to eq(described_class.count)
+  end
+
+  it "reports a chain head that was deleted" do
+    described_class.append(outcome: "allowed", tool: "a", args_json: "{}")
+    RailsAiGate::ChainHead.delete_all
+    expect { described_class.append(outcome: "allowed", tool: "b", args_json: "{}") }
+      .to raise_error(RailsAiGate::ChainBroken, /head is missing/)
+  end
 end
