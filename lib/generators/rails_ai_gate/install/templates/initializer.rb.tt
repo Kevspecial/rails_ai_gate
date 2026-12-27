@@ -1,0 +1,24 @@
+RailsAiGate.configure do |config|
+  # Who may approve or reject. Nobody may until you set this. Check the
+  # account as well as the role, or a lead at one customer can approve
+  # refunds at another.
+  # config.authorize_approver = lambda do |person, approval|
+  #   person.account_id == approval.actor&.account_id && person.role == approval.approver_role
+  # end
+
+  # Hidden from the audit log and from approvers, along with everything in
+  # config.filter_parameters.
+  # config.redact :iban, :phone
+
+  # Enqueued with the approval once it is approved, rejected or expired.
+<% if options[:agent] -%>
+  config.resume_job = "ResumeAgentJob"
+<% else -%>
+  # Finish app/jobs/resume_agent_job.rb before you turn it on.
+  # config.resume_job = "ResumeAgentJob"
+<% end -%>
+end
+
+# RailsAiGate.on_approval_requested do |approval|
+#   ApprovalMailer.with(approval:).requested.deliver_later
+# end

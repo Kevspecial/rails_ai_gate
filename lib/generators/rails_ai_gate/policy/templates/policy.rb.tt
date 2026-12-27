@@ -1,0 +1,19 @@
+<% module_namespacing do -%>
+class <%= class_name %>Policy < ApplicationAgentPolicy
+  # Leave side_effects out for tools that only read. With it, a tool's
+  # execute method must take tool_call: and pass tool_call.id on as an
+  # idempotency key.
+  tool <%= tool_names %>, side_effects: true
+
+  # Rules run from top to bottom, and the first to decide wins. A call that
+  # no rule decides is denied.
+  #
+  # rule :small_amount do
+  #   allow! if args[:amount_cents].between?(1, 50_00)
+  # end
+
+  rule :ask_a_person do
+    require_approval! expires_in: 4.hours
+  end
+end
+<% end -%>

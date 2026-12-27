@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-RSpec.describe RailsGate::Policy do
+RSpec.describe RailsAiGate::Policy do
   let(:user) { User.create! }
   let(:order) { Order.create!(user_id: user.id) }
 
@@ -22,7 +22,7 @@ RSpec.describe RailsGate::Policy do
 
   it "denies when a rule raises, and leaves the error's message out" do
     errors = []
-    RailsGate.config.on_error = ->(error, context) { errors << [error.class, context[:rule]] }
+    RailsAiGate.config.on_error = ->(error, context) { errors << [error.class, context[:rule]] }
 
     verdict = RefundPolicy.evaluate(tool: :issue_refund, args: { order_id: 0, amount_cents: 1 }, actor: user)
 
@@ -48,7 +48,7 @@ RSpec.describe RailsGate::Policy do
 
   it "refuses two rules with one name and two policies for one tool" do
     expect { Class.new(described_class) { 2.times { rule(:a) { allow! } } } }.to raise_error(ArgumentError)
-    expect { Class.new(described_class) { tool :issue_refund } }.to raise_error(RailsGate::ConfigurationError)
+    expect { Class.new(described_class) { tool :issue_refund } }.to raise_error(RailsAiGate::ConfigurationError)
   end
 
   it "explains a failed expectation" do

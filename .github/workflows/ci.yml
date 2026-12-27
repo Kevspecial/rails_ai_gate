@@ -37,6 +37,17 @@ jobs:
         run: echo "DATABASE_URL=postgres://postgres:postgres@localhost/postgres" >> "$GITHUB_ENV"
       - run: bundle exec rspec
 
+  demo:
+    name: Install in a new Rails app
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "3.4"
+      - run: gem install rails --no-document
+      - run: bin/demo
+
   lint:
     runs-on: ubuntu-latest
     steps:

@@ -1,13 +1,13 @@
 # frozen_string_literal: true
 
 require "minitest"
-require "rails_gate/minitest"
+require "rails_ai_gate/minitest"
 
-RSpec.describe RailsGate::Assertions do
+RSpec.describe RailsAiGate::Assertions do
   let(:test_class) do
     Class.new do
       include Minitest::Assertions
-      include RailsGate::Assertions
+      include RailsAiGate::Assertions
 
       attr_accessor :assertions
     end

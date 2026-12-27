@@ -1,0 +1,106 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+# Installs the gem in a new Rails app and takes a fake refund through it: one
+# process asks, a second approves and a Solid Queue worker resumes. Needs the
+# rails command (8.0 or newer), but no API key.
+#
+#   bin/demo              # in a temporary folder
+#   bin/demo ~/refunds    # keeps the app there
+
+require "bundler"
+require "fileutils"
+require "tmpdir"
+
+ROOT = File.expand_path("..", __dir__)
+LOG = File.join(Dir.mktmpdir("rails_ai_gate"), "setup.log")
+APP = File.expand_path(ARGV.first || File.join(File.dirname(LOG), "refunds"))
+
+# Runs in the app. A runner caches queries, so this has to ask for fresh ones.
+WAIT = <<~RUBY
+  ActiveRecord::Base.uncached do
+    120.times do
+      exit if SolidQueue::Job.where(finished_at: nil).none?
+      abort SolidQueue::FailedExecution.first.error.to_s if SolidQueue::FailedExecution.any?
+      sleep 0.5
+    end
+    abort "the job did not finish within a minute"
+  end
+RUBY
+
+def step(title) = puts("", "== #{title}")
+
+# Runs a command and shows its output only if it fails.
+def setup(*command, dir: APP)
+  puts "$ #{command.join(' ')}"
+  return if system(*command, chdir: dir, out: [LOG, "a"], err: [LOG, "a"])
+
+  abort "#{File.read(LOG).lines.last(40).join}\nThat failed. The whole log is #{LOG}"
+end
+
+def script(name)
+  system("bin/rails", "runner", "script/#{name}.rb", chdir: APP) || abort("#{name} failed")
+end
+
+def edit(path)
+  path = File.join(APP, path)
+  File.write(path, yield(File.read(path)))
+end
+
+# Starts a worker, waits until it has done every job, and stops it.
+def work
+  pid = spawn("bin/jobs", chdir: APP, out: [LOG, "a"], err: [LOG, "a"])
+  puts "$ bin/jobs"
+  system("bin/rails", "runner", WAIT, chdir: APP) || abort("The worker failed. Its log is #{LOG}")
+ensure
+  if pid
+    Process.kill("TERM", pid)
+    Process.wait(pid)
+  end
+end
+
+abort "#{APP} already exists" if File.exist?(APP)
+
+Bundler.with_unbundled_env do
+  step "Build the gem and install it in a new Rails app"
+  package = File.join(File.dirname(LOG), "rails_ai_gate.gem")
+  setup("gem", "build", "rails_ai_gate.gemspec", "--output", package, dir: ROOT)
+  setup("rails", "new", APP, "--skip-git", "--skip-test", "--skip-javascript", "--skip-kamal", "--skip-docker",
+        "--skip-ci", "--skip-bundle", dir: ROOT)
+
+  # The packaged files, not the working copy, so that a file missing from the
+  # package shows up here.
+  gem_dir = File.join(APP, "vendor/rails_ai_gate")
+  setup("gem", "unpack", package, "--target", File.dirname(LOG))
+  FileUtils.mv(package.delete_suffix(".gem"), gem_dir)
+  File.write(File.join(gem_dir, "rails_ai_gate.gemspec"), IO.popen(["gem", "specification", package, "--ruby"], &:read))
+  edit("Gemfile") { |text| "#{text}\ngem \"ruby_llm\"\ngem \"rails_ai_gate\", path: \"vendor/rails_ai_gate\"\n" }
+  setup("bundle", "install")
+  setup("bin/rails", "solid_queue:install")
+
+  setup("bin/rails", "generate", "ruby_llm:install")
+  setup("bin/rails", "generate", "rails_ai_gate:install", "--agent", "SupportAgent")
+  setup("bin/rails", "generate", "rails_ai_gate:policy", "Refund", "issue_refund")
+
+  step "Add the shop: an agent, a refund tool, a policy and accounts"
+  FileUtils.cp_r(File.join(ROOT, "demo/."), APP)
+  edit("config/initializers/rails_ai_gate.rb") do |text| # turns the commented example on
+    text.sub(/^  # config\.authorize_approver.*?^  # end$/m) { |example| example.gsub(/^  # /, "  ") }
+  end
+  edit("config/environments/development.rb") do |text|
+    text.sub(/^end\s*\z/, "  config.active_job.queue_adapter = :solid_queue\nend\n")
+  end
+  setup("bin/rails", "db:migrate")
+  setup("bin/rails", "runner", 'load Rails.root.join("db/queue_schema.rb")')
+
+  step "Process 1: the agent asks for a refund"
+  script "1_ask"
+  step "Process 2: a support lead approves"
+  script "2_approve"
+  step "Process 3: a new Solid Queue worker resumes the chat"
+  work
+  script "3_check"
+  setup("bin/rails", "rails_ai_gate:verify")
+end
+
+puts "", "The app is in #{APP}"

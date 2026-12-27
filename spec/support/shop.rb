@@ -1,14 +1,12 @@
 # frozen_string_literal: true
 
-class User < ActiveRecord::Base
-  def rails_gate_role?(name) = role == name.to_s
-end
+class User < ActiveRecord::Base; end
 
 class Order < ActiveRecord::Base; end
 class Ticket < ActiveRecord::Base; end
 
-class RefundPolicy < RailsGate::Policy
-  tool :issue_refund
+class RefundPolicy < RailsAiGate::Policy
+  tool :issue_refund, side_effects: true
 
   rule :own_account do
     deny! "order belongs to another account" unless order.user_id == actor.id
@@ -27,7 +25,7 @@ class RefundPolicy < RailsGate::Policy
   def order = Order.find(args[:order_id])
 end
 
-class LookupPolicy < RailsGate::Policy
+class LookupPolicy < RailsAiGate::Policy
   tool :lookup_order
   rule(:anyone) { allow! }
 end
@@ -39,7 +37,9 @@ class IssueRefund < RubyLLM::Tool
 
   def self.runs = (@runs ||= [])
 
-  def execute(order_id:, amount_cents:)
+  def execute(order_id:, amount_cents:, tool_call:)
+    raise ArgumentError, "no idempotency key" if tool_call.id.blank?
+
     self.class.runs << [order_id, amount_cents]
     "Refunded #{amount_cents}"
   end

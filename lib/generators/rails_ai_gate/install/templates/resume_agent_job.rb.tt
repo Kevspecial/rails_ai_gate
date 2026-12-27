@@ -1,0 +1,18 @@
+# Carries a chat on after someone decided one of its approvals. The policy
+# runs again before the tool does.
+class ResumeAgentJob < ApplicationJob
+  def perform(approval)
+    # approval.session is what you gave RailsAiGate.guard, or the chat record.
+<% if options[:agent] -%>
+    chat = <%= options[:agent] %>.find(approval.session_id)
+<% else -%>
+    # RubyLLM does not store a chat's tools. Load the chat through its agent:
+    #   chat = SupportAgent.find(approval.session_id)
+    # or add the tools again:
+    #   chat = approval.session.with_tools(IssueRefund, LookupOrder)
+    raise NotImplementedError, "Load the chat with its tools in #{self.class}"
+<% end -%>
+
+    RailsAiGate.resume(chat, approval)
+  end
+end
