@@ -1,0 +1,49 @@
+name: Release
+
+# Started by hand on main. Publishes the version in lib/rails_ai_gate/version.rb
+# to RubyGems.org and pushes its tag. RubyGems trusts this workflow, so no API
+# key is stored.
+on:
+  workflow_dispatch:
+    inputs:
+      owner:
+        description: "First release only: your RubyGems.org account ID, from the Pending Trusted Publishers page"
+        required: false
+        default: ""
+
+permissions: {}
+
+concurrency: release
+
+jobs:
+  push:
+    name: Push gem to RubyGems.org
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    # The check above is only as good as the branch that runs it. This
+    # environment allows deployments from main alone, and RubyGems accepts the
+    # gem from this environment alone.
+    environment: release
+    permissions:
+      id-token: write # to sign in to RubyGems.org
+      contents: write # to push the tag
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "3.4"
+          bundler-cache: true
+      # A failed run can leave its tag behind. Never publish other code under it.
+      - name: Check that an existing tag points to this commit
+        run: |
+          tag="v$(ruby -r ./lib/rails_ai_gate/version -e 'print RailsAiGate::VERSION')"
+          git fetch --tags --force
+          if git rev-parse -q --verify "refs/tags/$tag" && [ "$(git rev-parse "$tag^{commit}")" != "$(git rev-parse HEAD)" ]; then
+            echo "::error::$tag already points to another commit. Raise the version."
+            exit 1
+          fi
+      - uses: rubygems/release-gem@2654a0fe0dc39725c07fe84d7fe863a084f2424e # v1.5.0
+        with:
+          owner: ${{ inputs.owner }}

@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased (0.1.0)
+## 0.1.0
+
+The first release.
 
 - Policies with named rules: `allow!`, `deny!` and `require_approval!`. A tool without a policy is denied.
 - `RailsAiGate.perform!` for plain Ruby, and `RailsAiGate.guard` and `RailsAiGate.resume` for RubyLLM chats.
