@@ -45,8 +45,12 @@ module RailsAiGate
       @registry ||= Registry.new
     end
 
-    # Decides a tool call, records the decision and returns a Result.
-    # Never raises for a refusal; see check! and perform! for that.
+    # Decides a tool call, records the decision and returns a Result. Never
+    # raises for a refusal. Prefer perform!, which also records how the call
+    # ended.
+    #
+    # This is not a dry run: an allowed call can claim its execution, and
+    # then counts as started. It can also open an approval.
     #
     # +call_id+ is an id that is unique to this one call. With it, the call
     # is allowed to start once, and a rejection is final. Without it, asking
@@ -55,8 +59,9 @@ module RailsAiGate
       Authorizer.new(tool:, args:, actor:, session:, call_id:, model:).call
     end
 
-    # Returns :allowed, or raises Denied or ApprovalRequired. An allowed call
-    # counts as started, so asking again with its +call_id+ is denied.
+    # Like authorize, but returns :allowed or raises Denied or
+    # ApprovalRequired. Not a dry run either: asking again with the +call_id+
+    # of an allowed call is denied.
     def check!(**call)
       authorize(**call).ensure_allowed!
       :allowed
@@ -64,6 +69,8 @@ module RailsAiGate
 
     # Runs the block if the call is allowed, records how it ended and returns
     # what the block returns. Raises Denied or ApprovalRequired otherwise.
+    # The block still needs an idempotency key of its own, as it can fail
+    # after the money has moved.
     #
     #   RailsAiGate.perform!(tool: :issue_refund, args:, actor: user, call_id: "refund-4471") do
     #     Refunds.issue!(4471, idempotency_key: "refund-4471")

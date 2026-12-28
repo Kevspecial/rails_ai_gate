@@ -21,7 +21,9 @@ Gem::Specification.new do |spec|
     "rubygems_mfa_required" => "true"
   }
 
-  spec.files = Dir["lib/**/*", "README.md", "CHANGELOG.md", "LICENSE"].select { |path| File.file?(path) }
+  spec.files = Dir["lib/**/*", "docs/*.md", "README.md", "CHANGELOG.md", "SECURITY.md", "LICENSE"].select do |path|
+    File.file?(path)
+  end
 
   spec.add_dependency "activerecord", ">= 7.2"
   spec.add_dependency "activesupport", ">= 7.2"

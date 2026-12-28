@@ -37,7 +37,9 @@ module RailsAiGate
       self
     end
 
-    # Runs the block and records how it ended. +paused+ tells from the
+    # Runs the block and records how it ended. "finished" means that it
+    # returned, not that a refund or other external action succeeded, and
+    # "failed" that it raised, not that nothing happened. +paused+ tells from the
     # block's value whether the call will go on later.
     def track(paused: ->(_) { false })
       value = yield

@@ -6,7 +6,9 @@ module RailsAiGate
   # Only a run that paused, as when a tool asks a question, may go on.
   #
   # A run that never reported back stays "started" and does not start again,
-  # because nobody can tell how far it got.
+  # because nobody can tell how far it got. "finished" only means that the
+  # tool returned. Whether the refund or other external action succeeded is
+  # for the tool to know, and it needs an idempotency key of its own.
   class Execution < ActiveRecord::Base
     self.table_name = "rails_ai_gate_executions"
 

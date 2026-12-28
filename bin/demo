@@ -61,6 +61,9 @@ end
 
 abort "#{APP} already exists" if File.exist?(APP)
 
+rails_version = Bundler.with_unbundled_env { IO.popen(%w[rails --version], chdir: Dir.tmpdir, &:read) }[/\d+/].to_i
+abort "The gem supports Rails 7.2+, but the demo needs Rails 8+. Run: gem install rails" if rails_version < 8
+
 Bundler.with_unbundled_env do
   step "Build the gem and install it in a new Rails app"
   package = File.join(File.dirname(LOG), "rails_ai_gate.gem")
