@@ -17,4 +17,4 @@ These count as vulnerabilities, among others:
 
 ## Supported versions
 
-Fixes go into the latest release.
+Fixes go into the latest release, or into `main` until 0.1.0 is on RubyGems.
