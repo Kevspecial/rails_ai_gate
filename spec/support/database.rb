@@ -9,7 +9,20 @@ module TestDatabase
   TEMPLATE = File.expand_path("../../lib/generators/rails_ai_gate/install/templates/migration.rb.tt", __dir__)
   SQLITE = File.join(Dir.mktmpdir("rails_ai_gate"), "test.sqlite3")
 
+  # Rails 7.2 waits for SQLite's lock without letting other threads run, so
+  # threads of one process cannot take turns. Rails 8 waits like this.
+  module YieldingWait
+    def configure_connection
+      super
+      @raw_connection.busy_handler_timeout = 5000
+    end
+  end
+
   def self.prepare
+    if ActiveRecord.version < Gem::Version.new("8.0") && !ENV["DATABASE_URL"]
+      require "active_record/connection_adapters/sqlite3_adapter"
+      ActiveRecord::ConnectionAdapters::SQLite3Adapter.prepend(YieldingWait)
+    end
     ActiveRecord::Base.establish_connection(ENV["DATABASE_URL"] || { adapter: "sqlite3", database: SQLITE,
                                                                      timeout: 5000, pool: 10 })
     ActiveRecord::Migration.verbose = false

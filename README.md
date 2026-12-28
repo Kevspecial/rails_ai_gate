@@ -232,6 +232,8 @@ For Minitest, `require "rails_ai_gate/minitest"`, include `RailsAiGate::Assertio
 
 ## What it does not cover
 
+- **Parallel tool calls on SQLite with Rails 7.2.** Rails 7.2 freezes the whole process while one thread waits for
+  SQLite, so calls that run in threads can fail with "database is locked". Use Rails 8.0+ or PostgreSQL for those.
 - **Tools the provider runs**, such as web search. Your app never sees those calls, so `guard` refuses a chat that has
   them unless you pass `allow_provider_tools: true`.
 - **Pausing MCP tools.** Policies can allow or deny them. A rule that asks for approval blocks the call instead.

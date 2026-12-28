@@ -22,11 +22,14 @@ module RailsAiGate
     scope :in_order, -> { order(:sequence) }
 
     class << self
-      # Rails loads a table's columns on first use, one thread at a time. If
+      # Rails reads a table's columns on first use, one thread at a time. If
       # that happens inside a transaction, a thread that holds SQLite's write
       # lock can wait for one that wants it. So this loads them all first.
       def transaction(...)
-        [self, Execution, Approval, ChainHead].each(&:load_schema)
+        [self, Execution, Approval, ChainHead].each do |model|
+          model.load_schema
+          model.primary_key # Rails 7.2 looks this up separately
+        end
         super
       end
 
