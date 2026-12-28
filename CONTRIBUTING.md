@@ -10,5 +10,11 @@ DATABASE_URL=postgres://localhost/rails_ai_gate_test bundle exec rspec
 
 The specs drop every table in the database you point them at, so give them an empty one.
 
-More adapters wait until after the first release. ActiveAgent, Mistri, Raix and langchainrb are candidates. An adapter
+ActiveAgent, Mistri, Raix and langchainrb are candidates. An adapter
 turns a framework's tool call into `RailsAiGate.authorize` and acts on the result. See `lib/rails_ai_gate/adapters/ruby_llm.rb`.
+
+## Release
+
+Set the version in `lib/rails_ai_gate/version.rb`, describe it in `CHANGELOG.md` and merge that to `main`. Then run the
+[Release workflow](https://github.com/Kevspecial/rails_ai_gate/actions/workflows/release.yml) on `main`. It publishes
+the gem and pushes the tag.

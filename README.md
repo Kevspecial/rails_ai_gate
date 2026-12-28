@@ -35,13 +35,8 @@ no policy at all, the call is denied.
 
 ## Quickstart
 
-rails_ai_gate is not on RubyGems yet. Until the first release, install it from GitHub:
-
-```ruby
-gem "rails_ai_gate", github: "Kevspecial/rails_ai_gate"
-```
-
 ```bash
+bundle add rails_ai_gate
 bin/rails g rails_ai_gate:install --agent SupportAgent  # migration, initializer, base policy, resume job
 bin/rails g rails_ai_gate:policy Refund issue_refund    # app/agent_policies/refund_policy.rb
 bin/rails db:migrate
